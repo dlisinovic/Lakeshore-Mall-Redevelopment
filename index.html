@@ -99,7 +99,7 @@ const loader = new THREE.TextureLoader();
 const pbar = document.getElementById('pbar'), ptxt = document.getElementById('ptxt');
 let loaded = 0; const total = 11;
 function tick() { loaded++; const p = Math.round(loaded / total * 100); pbar.style.width = p + '%'; ptxt.textContent = p + '%'; }
-const BUILD = '?v=20261209-0350';
+const BUILD = '?v=20261209-0400';
 function tex(url) { return new Promise((res, rej) => loader.load(url + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); tick(); res(t); }, undefined, rej)); }
 const [S, gTex, cTex, fTex, hTex, lf0, lf1, lf2, pp0, pp1, pp2] = await Promise.all([fetch('scene3d.json' + BUILD, { cache: 'no-cache' }).then(r => r.json()).then(j => { tick(); return j; }), tex('ground.jpg'), tex('ground_center.jpg'), tex('ground_far.jpg'),
   tex('hedge.jpg'), tex('leaf0.png'), tex('leaf1.png'), tex('leaf2.png'), tex('person0.png'), tex('person1.png'), tex('person2.png')]);

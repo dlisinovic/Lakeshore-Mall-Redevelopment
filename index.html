@@ -97,10 +97,23 @@ sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.8;
 scene.add(sun, sun.target);
 const loader = new THREE.TextureLoader();
 const pbar = document.getElementById('pbar'), ptxt = document.getElementById('ptxt');
-let loaded = 0; const total = 4;
+let loaded = 0; const total = 11;
 function tick() { loaded++; const p = Math.round(loaded / total * 100); pbar.style.width = p + '%'; ptxt.textContent = p + '%'; }
 function tex(url) { return new Promise((res, rej) => loader.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); tick(); res(t); }, undefined, rej)); }
-const [S, gTex, cTex, fTex] = await Promise.all([fetch('scene3d.json').then(r => r.json()).then(j => { tick(); return j; }), tex('ground.jpg'), tex('ground_center.jpg'), tex('ground_far.jpg')]);
+const [S, gTex, cTex, fTex, hTex, lf0, lf1, lf2, pp0, pp1, pp2] = await Promise.all([fetch('scene3d.json').then(r => r.json()).then(j => { tick(); return j; }), tex('ground.jpg'), tex('ground_center.jpg'), tex('ground_far.jpg'),
+  tex('hedge.jpg'), tex('leaf0.png'), tex('leaf1.png'), tex('leaf2.png'), tex('person0.png'), tex('person1.png'), tex('person2.png')]);
+const PSCALE = 1 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+// points with a per-point world size (leaf clusters, people)
+function sizedPoints(pos, col, size, map, alphaTest = 0.42) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('psize', new THREE.Float32BufferAttribute(size, 1));
+  const m = new THREE.PointsMaterial({ map, vertexColors: true, size: PSCALE, sizeAttenuation: true, alphaTest, transparent: false });
+  m.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute float psize;\n' + sh.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = size * psize;'); };
+  const pts = new THREE.Points(g, m); scene.add(pts); return pts;
+}
+const sunDir = new THREE.Vector3(900, 1300, 1000).normalize();
 const FT = 200 / 72, GX = 364, GZ = 915;
 const ex = (e) => (e - GX) * FT, ez = (e) => (e - GZ) * FT;
 const YAW = S.yaw;
@@ -145,9 +158,13 @@ function prism(rings, depth, mat, y0 = 0, uvBox = null) {
 const uvC = [CX0, CX1, CZ0, CZ1];
 prism(S.lily, 1.1, new THREE.MeshStandardMaterial({ map: cTex, roughness: 1 }), 0, uvC);
 prism(S.poll, 1.8, new THREE.MeshStandardMaterial({ map: cTex, roughness: 1 }), 0, uvC);
-prism(S.hedge, 4.2, M(0x2f6a2b, { roughness: 1 }));
-inst(new THREE.IcosahedronGeometry(1, 1), M(0x4c8a37, { roughness: 1, flatShading: true }), S.shrubs, (s, d) => { d.position.set(s[0], s[2] * 0.42, s[1]); d.scale.setScalar(s[2] * 0.62); });
-inst(new THREE.IcosahedronGeometry(1, 1), M(0xffffff, { roughness: 1, flatShading: true }), S.pink, (s, d, c) => { d.position.set(s[0], s[2] * 0.35, s[1]); d.scale.set(s[2] * 0.6, s[2] * 0.45, s[2] * 0.6); c.set(0xe98ab6); });
+hTex.wrapS = hTex.wrapT = THREE.RepeatWrapping; hTex.repeat.set(1 / 22, 1 / 22);
+prism(S.hedge, 4.2, new THREE.MeshStandardMaterial({ map: hTex, bumpMap: hTex, bumpScale: 1.5, roughness: 1, color: 0xd8e8d0 }));
+{ const P = [], C = [], Z = []; const col = new THREE.Color();
+  for (const s of S.pink) for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28, r = s[2] * 0.25 * Math.random();
+    const top = i > 2; P.push(s[0] + Math.cos(a) * r, top ? s[2] * 0.55 : s[2] * 0.3, s[1] + Math.sin(a) * r);
+    col.set(top ? 0xf2a0c2 : 0x6d9a52).multiplyScalar(0.85 + Math.random() * 0.25); C.push(col.r, col.g, col.b); Z.push(s[2] * (top ? 0.55 : 0.7)); }
+  sizedPoints(P, C, Z, lf1); }
 // ---------------------------------------------------------------- buildings
 const white = M(0xf3f2ee), conc = M(0xcfcdc7), dark = M(0x3b3f44), glass = M(0x8fb3c4, { roughness: 0.25, metalness: 0.2 }), metal = M(0xc6ccd0, { roughness: 0.5, metalness: 0.3 }), wood = M(0x8a5f3c);
 const carPal = [0xf0f0f0, 0xbfc3c7, 0x24272b, 0xb3261e, 0x2e4f9e, 0x8c9196, 0xf4f2ea, 0x4d6b5c];
@@ -199,7 +216,7 @@ inst(carTop, M(0x26303a, { roughness: 0.2, metalness: 0.4 }), carsW, (c, d) => {
 const trkPal = [0xd9433d, 0x3e6fc9, 0xf2cf3a, 0x5cae6c, 0xf2f2f2, 0x8d4fa6];
 inst(new THREE.BoxGeometry(26, 10, 8.4), M(0xffffff), S.trucks, (t, d, k) => { d.position.set(t[0], 5.6, t[1]); d.rotation.set(0, YAW, 0); k.set(trkPal[t[2]]); });
 // ---------------------------------------------------------------- tents, umbrellas, tables
-const tentPal = [0xfbfbf8, 0xf3ecd8, 0xd0574c, 0x5f86c4, 0x67a374, 0xf0d26a];
+const tentPal = [0xf7f7f4, 0xefeadb, 0xbd6b61, 0x7590b3, 0x7f9e80, 0xeed27a];
 const tents = S.tents.filter(t => !t[5]), stalls = S.tents.filter(t => t[5]);
 const cone = new THREE.ConeGeometry(1, 1, 4, 1); cone.rotateY(Math.PI / 4);
 inst(cone, M(0xffffff, { roughness: 0.9, side: THREE.DoubleSide }), tents, (t, d, k) => { d.position.set(t[0], 8.6, t[1]); d.rotation.set(0, YAW, 0); d.scale.set(t[2] * 0.707, 3.2, t[3] * 0.707); k.set(tentPal[t[4]]); });
@@ -211,16 +228,38 @@ const TS = { 0: [6, 6], 1: [22, 3.2], 2: [8, 4], 3: [8, 6], 4: [10, 2.2] };
 inst(new THREE.BoxGeometry(1, 1, 1), M(0xffffff), tablesAll, (t, d, k) => { const z = TS[t[2]] || [6, 6]; d.position.set(t[0], 1.6, t[1]); d.rotation.set(0, YAW, 0); d.scale.set(z[0], 3, z[1]); k.set(t[2] === 2 ? tentPal[t[3]] : 0x8a5f3c); });
 const umbPal = [0xf3c53a, 0xf08a3c, 0x2fa3a0];
 inst(cone, M(0xffffff, { side: THREE.DoubleSide }), S.umb, (u, d, k) => { d.position.set(u[0], 8.2, u[1]); d.rotation.set(0, YAW + Math.PI / 4, 0); d.scale.set(6.7, 1.8, 6.7); k.set(umbPal[u[2]]); });
-// ---------------------------------------------------------------- trees
-const treePal = [[0x4f8a3a, 0x6e9e48], [0x3a6e3c, 0x4f7f45], [0x8aa23f, 0xa6b54c], [0x9a8f3c, 0xb6a24a], [0x447a62, 0x5d8f76], [0x5f9a47, 0x7cb258]];
-const lobes = []; let seed = 1; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-for (const t of S.trees) { const r = t[2] / 2, h = t[2] * 0.75 + 10; for (let i = 0; i < 4; i++) { const a = rr() * 6.28, d = i ? r * 0.42 : 0; lobes.push({ x: t[0] + Math.cos(a) * d, z: t[1] + Math.sin(a) * d, y: h + (i ? -r * 0.25 : r * 0.05) + rr() * 2, s: i ? r * 0.72 : r * 0.82, c: treePal[t[3]][i % 2] }); } }
-inst(new THREE.IcosahedronGeometry(1, 1), M(0xffffff, { roughness: 1, flatShading: true }), lobes, (l, d, k) => { d.position.set(l.x, l.y, l.z); d.rotation.set(rr() * 3, rr() * 3, 0); d.scale.set(l.s, l.s * 0.82, l.s); k.set(l.c); });
-inst(new THREE.CylinderGeometry(0.7, 1.1, 1, 6), M(0x5a4532), S.trees, (t, d) => { const h = t[2] * 0.75 + 10; d.position.set(t[0], h / 2 - 2, t[1]); d.rotation.set(0, 0, 0); d.scale.set(1, h - 4, 1); });
+// ---------------------------------------------------------------- trees: leaf-cluster crowns (see-through, lit from the sun side)
+const treePal = [[0x4a8a38, 0x9cc265], [0x3a6f36, 0x82ad58], [0x8aa03c, 0xd2d070], [0x9c8a3a, 0xe0c672], [0x41785c, 0x8db494], [0x5a9a44, 0xb4d074]];
+{ const LP = [[], [], []], LC = [[], [], []], LZ = [[], [], []]; const cA = new THREE.Color(), cB = new THREE.Color(), v = new THREE.Vector3();
+  let seed = 7; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const t of S.trees) {
+    const r = t[2] * 0.56, h = t[2] * 0.75 + 10, n = Math.round(10 + r * 0.9);
+    cA.set(treePal[t[3]][0]); cB.set(treePal[t[3]][1]);
+    for (let i = 0; i < n; i++) {
+      const u = rr() * 2 - 1, th = rr() * 6.283, rad = Math.pow(rr(), 0.35);
+      const sx = Math.sqrt(1 - u * u) * Math.cos(th), sz = Math.sqrt(1 - u * u) * Math.sin(th);
+      v.set(sx * rad * r * 0.95, u * rad * r * 0.72, sz * rad * r * 0.95);
+      const lit = Math.max(0, v.clone().normalize().dot(sunDir)) * 0.6 + (u * 0.5 + 0.5) * 0.4;
+      const k = THREE.MathUtils.clamp(lit * rad * 1.1 + (rr() - 0.5) * 0.18, 0, 1);
+      const c = cA.clone().lerp(cB, k).multiplyScalar(0.8 + 0.48 * k);
+      const b = (((i + Math.round(t[0])) % 3) + 3) % 3;
+      LP[b].push(t[0] + v.x, h + v.y, t[1] + v.z); LC[b].push(c.r, c.g, c.b); LZ[b].push(r * (0.62 + rr() * 0.3));
+    }
+  }
+  [lf0, lf1, lf2].forEach((m, i) => sizedPoints(LP[i], LC[i], LZ[i], m));
+  // shadow casters for the crowns (invisible, shadow map only)
+  const shMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  inst(new THREE.IcosahedronGeometry(1, 1), shMat, S.trees, (t, d) => { const h = t[2] * 0.75 + 10; d.position.set(t[0], h, t[1]); d.scale.set(t[2] * 0.48, t[2] * 0.36, t[2] * 0.48); }).receiveShadow = false;
+}
+inst(new THREE.CylinderGeometry(0.55, 0.95, 1, 7), M(0x5b4a3a, { roughness: 1 }), S.trees, (t, d) => { const h = t[2] * 0.75 + 10; d.position.set(t[0], h / 2 - 2, t[1]); d.rotation.set(0, 0, 0); d.scale.set(1, h - 2, 1); });
 // ---------------------------------------------------------------- people + lights + play
-const shirts = [0x2d3a4a, 0xb7413e, 0xe8e4da, 0x3f6f9e, 0x6f8f4e, 0x2b2b2b, 0xd9a441, 0x8c5e9e], skin = [0x8d5a3b, 0xc68e68, 0xe7c4a5, 0x5e3b27];
-inst(new THREE.CylinderGeometry(0.75, 0.9, 4.6, 6), M(0xffffff, { roughness: 0.9 }), S.people, (p, d, k) => { d.position.set(p[0], 2.3, p[1]); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); k.set(shirts[(p[2] * 3 + Math.round(p[0])) & 7]); });
-inst(new THREE.OctahedronGeometry(0.55, 1), M(0xffffff), S.people, (p, d, k) => { d.position.set(p[0], 5.2, p[1]); d.scale.set(1, 1.15, 1); k.set(skin[Math.abs(Math.round(p[1])) & 3]); }, false);
+const shirts = [0x3a4656, 0x9c4a44, 0xd9d4c8, 0x4f6f92, 0x6f8460, 0x3a3a3c, 0xc9a458, 0x7d6a8e, 0xe6e2da, 0x5a5650];
+{ const P = [[], [], []], C = [[], [], []], Z = [[], [], []]; const c = new THREE.Color();
+  S.people.forEach((p, i) => { const b = i % 3; P[b].push(p[0], 2.95, p[1]); c.set(shirts[(p[2] * 7 + i) % shirts.length]); C[b].push(c.r, c.g, c.b); Z[b].push(5.9 + (i % 5) * 0.12); });
+  [pp0, pp1, pp2].forEach((m, i) => sizedPoints(P[i], C[i], Z[i], m, 0.5)); }
+{ const m = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1b2230, transparent: true, opacity: 0.28, depthWrite: false }), S.people.length);
+  S.people.forEach((p, i) => { dummy.position.set(p[0] - 0.9, 0.12, p[1] - 0.6); dummy.rotation.set(0, 0.6, 0); dummy.scale.set(1.6, 1, 0.8); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); });
+  scene.add(m); }
 const bulbs = [];
 for (const [a, b] of S.lights) {
   const pts = []; for (let i = 0; i <= 24; i++) { const f = i / 24; pts.push(new THREE.Vector3(a[0] + (b[0] - a[0]) * f, 15 - 4 * Math.sin(Math.PI * f), a[1] + (b[1] - a[1]) * f)); if (i % 2 === 0) bulbs.push(pts[pts.length - 1]); }

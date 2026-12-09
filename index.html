@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Lakeshore Event Center 3D</title>
+<meta name="claude:search" content="An interactive 3D model of the Lakeshore Event Center design in Gainesville, Georgia: a weekend market and event grounds around a G-shaped central garden, with a parking garage, stage and food truck court. Drag to spin, pinch or scroll to zoom, and jump to preset views. A landscape architecture studio site model over satellite imagery.">
+<style>
+/* VOICE  studio site model, quiet chrome so the model is the whole picture
+   IDEA   a physical presentation model on a table you can walk around
+   PICTURE the 3D site itself, full bleed
+   COLOUR  deep green #1f4d22 chrome on white glass; the model carries the colour
+   TYPE    Arial (matches the boards), 13-16px  LAYOUT full-bleed canvas, title top-left, views bottom */
+:root{color-scheme:light;--ink:#1d2a1e;--green:#1f5a24;--glass:rgba(255,255,255,.88)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#cfe0ea;font:14px/1.4 Arial,Helvetica,sans-serif;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;left:12px;top:12px;right:12px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.title{background:var(--glass);border-radius:10px;padding:10px 14px;box-shadow:0 2px 10px rgba(0,0,0,.12);pointer-events:auto;max-width:420px}
+.title b{display:block;font-size:16px;color:var(--green)}
+.title span{font-size:12.5px;color:#4a564b}
+.tools{display:flex;gap:6px;pointer-events:auto}
+.btn{appearance:none;border:0;background:var(--glass);color:var(--ink);font:600 13px Arial,sans-serif;padding:0 14px;height:40px;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.14);cursor:pointer;white-space:nowrap}
+.btn[aria-pressed=true]{background:var(--green);color:#fff}
+.btn:focus-visible{outline:3px solid #f2b632;outline-offset:2px}
+.views{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;overflow-x:auto;padding:4px 12px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.views::-webkit-scrollbar{display:none}
+.views .btn{scroll-snap-align:start;flex:none}
+.hint{position:fixed;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(20,30,20,.72);color:#fff;font-size:12.5px;padding:7px 12px;border-radius:16px;white-space:nowrap;transition:opacity .6s}
+#labels{position:fixed;inset:0;pointer-events:none}
+.lab{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.92);border-radius:14px;padding:3px 9px 3px 3px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.2)}
+.lab i{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;font-size:11px}
+.lab::after{content:"";position:absolute;left:50%;bottom:-6px;width:2px;height:6px;background:rgba(255,255,255,.92);transform:translateX(-50%)}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#e6eef2;transition:opacity .5s}
+#load div{text-align:center}#load b{display:block;font-size:18px;color:var(--green);margin-bottom:8px}
+.bar{width:220px;height:6px;border-radius:3px;background:#c9d6cd;overflow:hidden;margin:auto}.bar i{display:block;height:100%;width:0;background:var(--green)}
+#key{position:fixed;right:12px;top:64px;margin:0;padding:10px 14px 10px 34px;background:var(--glass);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.14);font-size:13px;line-height:1.55;max-height:calc(100% - 150px);overflow:auto}
+#key li::marker{color:var(--green);font-weight:700}
+.credit{position:fixed;right:8px;bottom:2px;font-size:10px;color:rgba(0,0,0,.55)}
+@media(max-width:600px){.title{max-width:62vw}.title span{display:none}.lab span{display:none}.lab{padding:3px}.hint{font-size:11.5px}}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<ol id="key" hidden></ol>
+<div class="top">
+  <div class="title"><b>Lakeshore Event Center</b><span>3D site model · Gainesville, GA · LAND 4050 · Dino Lisinovic</span></div>
+  <div class="tools">
+    <button class="btn" id="spin" aria-pressed="false" title="Slowly spin the model">Spin</button>
+    <button class="btn" id="tl" aria-pressed="true" title="Show or hide the numbered labels">Labels</button>
+    <button class="btn" id="tk" aria-pressed="false" aria-controls="key" title="Show the numbered key">Key</button>
+  </div>
+</div>
+<nav class="views" aria-label="Preset views">
+  <button class="btn" data-v="overview" aria-pressed="true">Overview</button>
+  <button class="btn" data-v="garden">G garden</button>
+  <button class="btn" data-v="stage">Main stage</button>
+  <button class="btn" data-v="markets">Markets</button>
+  <button class="btn" data-v="garage">Garage</button>
+</nav>
+<div class="hint" id="hint">Drag to spin · Pinch or scroll to zoom · Two fingers or right-drag to move</div>
+<div class="credit">Imagery: Esri, Maxar, Earthstar Geographics</div>
+<div id="load"><div><b>Loading the site model</b><div class="bar"><i id="pbar"></i></div><p id="ptxt">0%</p></div></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './jsm/OrbitControls.js';
+{
+const Q = new URLSearchParams(location.search), SHOT = Q.get('shot');
+const mobile = matchMedia('(pointer:coarse)').matches || innerWidth < 700;
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: !!SHOT });
+renderer.setPixelRatio(SHOT ? 1 : Math.min(devicePixelRatio, mobile ? 1.6 : 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdce7ec);
+scene.fog = new THREE.Fog(0xdce7ec, 3500, 14000);
+{ const g = new THREE.SphereGeometry(30000, 32, 16), c = [], top = new THREE.Color(0x5f9bd3), hor = new THREE.Color(0xdce7ec), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const f = Math.pow(Math.max(0, p.getY(i) / 30000), 0.45); const k = hor.clone().lerp(top, f); c.push(k.r, k.g, k.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }))); }
+const camera = new THREE.PerspectiveCamera(SHOT ? 50 : 45, innerWidth / innerHeight, 1, 70000);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = Math.PI * 0.485;
+controls.minDistance = 25; controls.maxDistance = 6000; controls.screenSpacePanning = false;
+scene.add(new THREE.HemisphereLight(0xf2f7ff, 0x7f8f62, 1.15));
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
+sun.position.set(900, 1300, 1000); sun.castShadow = true;
+const SM = SHOT ? 8192 : (mobile ? 2048 : 4096);
+sun.shadow.mapSize.set(SM, SM);
+Object.assign(sun.shadow.camera, { left: -1350, right: 1350, top: 1350, bottom: -1350, near: 100, far: 4500 });
+sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.8;
+scene.add(sun, sun.target);
+const loader = new THREE.TextureLoader();
+const pbar = document.getElementById('pbar'), ptxt = document.getElementById('ptxt');
+let loaded = 0; const total = 4;
+function tick() { loaded++; const p = Math.round(loaded / total * 100); pbar.style.width = p + '%'; ptxt.textContent = p + '%'; }
+function tex(url) { return new Promise((res, rej) => loader.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); tick(); res(t); }, undefined, rej)); }
+const [S, gTex, cTex, fTex] = await Promise.all([fetch('scene3d.json').then(r => r.json()).then(j => { tick(); return j; }), tex('ground.jpg'), tex('ground_center.jpg'), tex('ground_far.jpg')]);
+const FT = 200 / 72, GX = 364, GZ = 915;
+const ex = (e) => (e - GX) * FT, ez = (e) => (e - GZ) * FT;
+const YAW = S.yaw;
+// ---------------------------------------------------------------- ground
+const outer = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), new THREE.MeshStandardMaterial({ color: 0x6f775c, roughness: 1 }));
+outer.rotation.x = -Math.PI / 2; outer.position.y = -1.2; scene.add(outer);
+{ const g = new THREE.BufferGeometry(), F = S.far;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(F.flatMap(p => [p[0], -0.6, p[1]]), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2)); g.setIndex([0, 3, 1, 1, 3, 2]); g.computeVertexNormals();
+  const far = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: fTex, roughness: 1 })); far.receiveShadow = true; scene.add(far); }
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(S.ground.w, S.ground.d), new THREE.MeshStandardMaterial({ map: gTex, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const CX0 = ex(259), CX1 = ex(612), CZ0 = ez(700), CZ1 = ez(1088);
+const cmat = new THREE.MeshStandardMaterial({ map: cTex, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const center = new THREE.Mesh(new THREE.PlaneGeometry(CX1 - CX0, CZ1 - CZ0), cmat);
+center.rotation.x = -Math.PI / 2; center.position.set((CX0 + CX1) / 2, 0.05, (CZ0 + CZ1) / 2); center.receiveShadow = true; scene.add(center);
+// ---------------------------------------------------------------- helpers
+const dummy = new THREE.Object3D(), col = new THREE.Color();
+const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o));
+function inst(geo, mat, list, setter, shadow = true) {
+  const m = new THREE.InstancedMesh(geo, mat, list.length);
+  const colored = setter.length > 2;
+  list.forEach((it, i) => { dummy.position.set(0, 0, 0); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); setter(it, dummy, col); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); if (colored) m.setColorAt(i, col); });
+  if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m;
+}
+function box(L, H, Wd, mat, x, y, z, yaw = YAW) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(L, H, Wd), mat); m.position.set(x, y, z); m.rotation.y = yaw;
+  m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+}
+// local (along grid) offset -> world, for parts of a building
+const ua = new THREE.Vector2(Math.cos(YAW), -Math.sin(YAW)), ut = new THREE.Vector2(Math.sin(YAW), Math.cos(YAW));
+const off = (c, da, dt) => [c[0] + ua.x * da + ut.x * dt, c[1] + ua.y * da + ut.y * dt];
+function prism(rings, depth, mat, y0 = 0, uvBox = null) {
+  const shapes = rings.map(r => new THREE.Shape(r.map(p => new THREE.Vector2(p[0], -p[1]))));
+  const g = new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: false });
+  g.rotateX(-Math.PI / 2); g.translate(0, y0, 0);
+  if (uvBox) { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) - uvBox[0]) / (uvBox[1] - uvBox[0]), 1 - (p.getZ(i) - uvBox[2]) / (uvBox[3] - uvBox[2])); uv.needsUpdate = true; }
+  const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+}
+// ---------------------------------------------------------------- G garden relief
+const uvC = [CX0, CX1, CZ0, CZ1];
+prism(S.lily, 1.1, new THREE.MeshStandardMaterial({ map: cTex, roughness: 1 }), 0, uvC);
+prism(S.poll, 1.8, new THREE.MeshStandardMaterial({ map: cTex, roughness: 1 }), 0, uvC);
+prism(S.hedge, 4.2, M(0x2f6a2b, { roughness: 1 }));
+inst(new THREE.IcosahedronGeometry(1, 1), M(0x4c8a37, { roughness: 1, flatShading: true }), S.shrubs, (s, d) => { d.position.set(s[0], s[2] * 0.42, s[1]); d.scale.setScalar(s[2] * 0.62); });
+inst(new THREE.IcosahedronGeometry(1, 1), M(0xffffff, { roughness: 1, flatShading: true }), S.pink, (s, d, c) => { d.position.set(s[0], s[2] * 0.35, s[1]); d.scale.set(s[2] * 0.6, s[2] * 0.45, s[2] * 0.6); c.set(0xe98ab6); });
+// ---------------------------------------------------------------- buildings
+const white = M(0xf3f2ee), conc = M(0xcfcdc7), dark = M(0x3b3f44), glass = M(0x8fb3c4, { roughness: 0.25, metalness: 0.2 }), metal = M(0xc6ccd0, { roughness: 0.5, metalness: 0.3 }), wood = M(0x8a5f3c);
+const carPal = [0xf0f0f0, 0xbfc3c7, 0x24272b, 0xb3261e, 0x2e4f9e, 0x8c9196, 0xf4f2ea, 0x4d6b5c];
+const garageCars = [];
+for (const b of S.b) {
+  const c = b.c, L = b.L, Wd = b.W;
+  if (b.k === 'garage') {
+    for (const y of [11, 22]) box(L, 1.2, Wd, conc, c[0], y, c[1]);
+    for (let a = -L / 2 + 6; a <= L / 2 - 6; a += 30) for (const t of [-Wd / 2 + 2, -Wd / 2 + 62, Wd / 2 - 2]) { const p = off(c, a, t); box(2, 22, 2, conc, p[0], 11, p[1]); }
+    for (const y of [12.6, 23.6]) for (const s of [-1, 1]) { let p = off(c, 0, s * Wd / 2); box(L, 3.2, 0.8, conc, p[0], y + 1, p[1]); p = off(c, s * L / 2, 0); box(0.8, 3.2, Wd, conc, p[0], y + 1, p[1]); }
+    for (let a = -L / 2; a <= L / 2; a += 5) for (const s of [-1, 1]) { const p = off(c, a, s * (Wd / 2 + 0.7)); box(0.5, 9, 1.4, M(0x9c7a55), p[0], 17.5, p[1]); }
+    for (const [da, dt] of [[-L / 2 + 7, -Wd / 2 + 7], [L / 2 - 7, Wd / 2 - 7]]) { const p = off(c, da, dt); box(14, 34, 14, glass, p[0], 17, p[1]); box(15, 1.2, 15, white, p[0], 34.6, p[1]); }
+    const rp = off(c, L / 2 - 30, -Wd / 2 + 32); const ramp = box(50, 1.2, 14, conc, rp[0], 16.5, rp[1]); ramp.rotateZ(-0.22);
+    for (const [r0, r1] of [[2, 20], [44, 62], [62, 80], [Wd - 20, Wd - 2]]) for (let a = -L / 2 + 18.5; a < L / 2 - 18; a += 9) for (const lvl of [0, 11.6, 22.6]) if (Math.random() < (lvl > 20 ? 0.55 : 0.8)) garageCars.push([off(c, a, -Wd / 2 + (r0 + r1) / 2), lvl]);
+  } else if (b.k === 'pavilion') {
+    for (let a = -L / 2 + 3; a <= L / 2 - 3; a += (L - 6) / 4) for (const s2 of [-1, 1]) { const p = off(c, a, s2 * (Wd / 2 - 3)); box(1.4, 12, 1.4, wood, p[0], 6, p[1]); }
+    for (const s2 of [-1, 1]) { const p = off(c, 0, s2 * Wd / 4); const r = box(L + 6, 0.8, Wd / 2 + 4, M(0x9c5a3c), p[0], 14.5, p[1]); r.rotateX(s2 * 0.3); }
+    const pr = off(c, 0, 0); box(L + 6, 1.2, 1.4, M(0x5e3324), pr[0], 17.6, pr[1]);
+  } else if (b.k === 'shed') {
+    for (let a = -L / 2 + 4; a <= L / 2 - 4; a += 20) for (const s of [-1, 1]) { const p = off(c, a, s * (Wd / 2 - 1.5)); box(1, 14, 1, dark, p[0], 7, p[1]); }
+    for (const s of [-1, 1]) { const p = off(c, 0, s * Wd / 4); const r = box(L + 4, 0.6, Wd / 2 + 3, metal, p[0], 16, p[1]); r.rotateX(s * 0.26); }
+    const p = off(c, 0, 0); box(L + 4, 1, 1.2, dark, p[0], 18.2, p[1]);
+  } else if (b.k === 'stage') {
+    box(L, 4.5, Wd, wood, c[0], 2.25, c[1]);
+    const bw = off(c, L / 2 - 1, 0); box(2, b.h, Wd, white, bw[0], b.h / 2, bw[1]);
+    const roof = box(L * 1.25, 1.5, Wd * 1.1, white, off(c, -L * 0.1, 0)[0], b.h, off(c, -L * 0.1, 0)[1]); roof.rotateZ(0.12);
+    for (const s of [-1, 1]) { const p = off(c, -L / 2 + 2, s * (Wd / 2 + 3)); box(5, b.h * 0.8, 5, dark, p[0], b.h * 0.4, p[1]); }
+  } else if (b.k === 'hall') {
+    box(L, b.h - 12, Wd, white, c[0], 12 + (b.h - 12) / 2, c[1]);
+    box(L - 2, 12, Wd - 2, glass, c[0], 6, c[1]);
+    box(L + 2, 1.5, Wd + 2, conc, c[0], b.h + 0.75, c[1]);
+    const e = off(c, L / 2 + 8, 0); box(16, 1, 40, white, e[0], 13, e[1]);
+  } else if (b.k === 'bridge') {
+    const flat = L - 100;
+    let p = off(c, -L / 2 + flat / 2, 0); box(flat, 1.6, Wd, conc, p[0], 18, p[1]);
+    for (const s of [-1, 1]) { const q = off(c, -L / 2 + flat / 2, s * Wd / 2); box(flat, 3.6, 0.4, M(0x2f5a2f), q[0], 20.6, q[1]); }
+    const rp = off(c, L / 2 - 50, 0); const r = box(102, 1.6, Wd, conc, rp[0], 9, rp[1]); r.rotateZ(-Math.atan2(18, 100));
+    for (const a of [-L / 2 + 40, -L / 2 + 140, -L / 2 + 240]) { const q = off(c, a, 0); box(3, 18, 3, conc, q[0], 9, q[1]); }
+  } else {
+    box(L, b.h, Wd, white, c[0], b.h / 2, c[1]);
+    box(L + 3, 1, Wd + 3, M(0x5d6468), c[0], b.h + 0.5, c[1]);
+  }
+}
+// ---------------------------------------------------------------- vehicles
+const carBody = new THREE.BoxGeometry(16, 3.3, 6.8), carTop = new THREE.BoxGeometry(8.5, 2.3, 6.1);
+const carsW = S.cars.map(c => ({ x: c[0], z: c[1], y: 0, yaw: c[2], col: carPal[c[3]] })).concat(garageCars.map(([p, y], i) => ({ x: p[0], z: p[1], y, yaw: YAW + Math.PI / 2, col: carPal[i % 8] })));
+inst(carBody, M(0xffffff, { roughness: 0.4, metalness: 0.3 }), carsW, (c, d, k) => { d.position.set(c.x, c.y + 2.2, c.z); d.rotation.set(0, c.yaw, 0); d.scale.set(1, 1, 1); k.set(c.col); });
+inst(carTop, M(0x26303a, { roughness: 0.2, metalness: 0.4 }), carsW, (c, d) => { d.position.set(c.x, c.y + 4.9, c.z); d.rotation.set(0, c.yaw, 0); });
+const trkPal = [0xd9433d, 0x3e6fc9, 0xf2cf3a, 0x5cae6c, 0xf2f2f2, 0x8d4fa6];
+inst(new THREE.BoxGeometry(26, 10, 8.4), M(0xffffff), S.trucks, (t, d, k) => { d.position.set(t[0], 5.6, t[1]); d.rotation.set(0, YAW, 0); k.set(trkPal[t[2]]); });
+// ---------------------------------------------------------------- tents, umbrellas, tables
+const tentPal = [0xfbfbf8, 0xf3ecd8, 0xd0574c, 0x5f86c4, 0x67a374, 0xf0d26a];
+const tents = S.tents.filter(t => !t[5]), stalls = S.tents.filter(t => t[5]);
+const cone = new THREE.ConeGeometry(1, 1, 4, 1); cone.rotateY(Math.PI / 4);
+inst(cone, M(0xffffff, { roughness: 0.9, side: THREE.DoubleSide }), tents, (t, d, k) => { d.position.set(t[0], 8.6, t[1]); d.rotation.set(0, YAW, 0); d.scale.set(t[2] * 0.707, 3.2, t[3] * 0.707); k.set(tentPal[t[4]]); });
+inst(new THREE.BoxGeometry(1, 1, 1), M(0xffffff, { roughness: 0.9 }), tents, (t, d, k) => { d.position.set(t[0], 6.6, t[1]); d.rotation.set(0, YAW, 0); d.scale.set(t[2] - 0.4, 1.1, t[3] - 0.4); k.set(tentPal[t[4]]); });
+const legs = []; for (const t of tents) for (const [sa, st] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) legs.push(off([t[0], t[1]], sa * (t[2] / 2 - 0.4), st * (t[3] / 2 - 0.4)));
+inst(new THREE.CylinderGeometry(0.15, 0.15, 6.4, 4), M(0x9a9a9a), legs, (p, d) => { d.position.set(p[0], 3.2, p[1]); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); }, false);
+const tablesAll = stalls.map(t => [t[0], t[1], 2, t[4]]).concat(S.tables.map(t => [t[0], t[1], t[2], 0]));
+const TS = { 0: [6, 6], 1: [22, 3.2], 2: [8, 4], 3: [8, 6], 4: [10, 2.2] };
+inst(new THREE.BoxGeometry(1, 1, 1), M(0xffffff), tablesAll, (t, d, k) => { const z = TS[t[2]] || [6, 6]; d.position.set(t[0], 1.6, t[1]); d.rotation.set(0, YAW, 0); d.scale.set(z[0], 3, z[1]); k.set(t[2] === 2 ? tentPal[t[3]] : 0x8a5f3c); });
+const umbPal = [0xf3c53a, 0xf08a3c, 0x2fa3a0];
+inst(cone, M(0xffffff, { side: THREE.DoubleSide }), S.umb, (u, d, k) => { d.position.set(u[0], 8.2, u[1]); d.rotation.set(0, YAW + Math.PI / 4, 0); d.scale.set(6.7, 1.8, 6.7); k.set(umbPal[u[2]]); });
+// ---------------------------------------------------------------- trees
+const treePal = [[0x4f8a3a, 0x6e9e48], [0x3a6e3c, 0x4f7f45], [0x8aa23f, 0xa6b54c], [0x9a8f3c, 0xb6a24a], [0x447a62, 0x5d8f76], [0x5f9a47, 0x7cb258]];
+const lobes = []; let seed = 1; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (const t of S.trees) { const r = t[2] / 2, h = t[2] * 0.75 + 10; for (let i = 0; i < 4; i++) { const a = rr() * 6.28, d = i ? r * 0.42 : 0; lobes.push({ x: t[0] + Math.cos(a) * d, z: t[1] + Math.sin(a) * d, y: h + (i ? -r * 0.25 : r * 0.05) + rr() * 2, s: i ? r * 0.72 : r * 0.82, c: treePal[t[3]][i % 2] }); } }
+inst(new THREE.IcosahedronGeometry(1, 1), M(0xffffff, { roughness: 1, flatShading: true }), lobes, (l, d, k) => { d.position.set(l.x, l.y, l.z); d.rotation.set(rr() * 3, rr() * 3, 0); d.scale.set(l.s, l.s * 0.82, l.s); k.set(l.c); });
+inst(new THREE.CylinderGeometry(0.7, 1.1, 1, 6), M(0x5a4532), S.trees, (t, d) => { const h = t[2] * 0.75 + 10; d.position.set(t[0], h / 2 - 2, t[1]); d.rotation.set(0, 0, 0); d.scale.set(1, h - 4, 1); });
+// ---------------------------------------------------------------- people + lights + play
+const shirts = [0x2d3a4a, 0xb7413e, 0xe8e4da, 0x3f6f9e, 0x6f8f4e, 0x2b2b2b, 0xd9a441, 0x8c5e9e], skin = [0x8d5a3b, 0xc68e68, 0xe7c4a5, 0x5e3b27];
+inst(new THREE.CylinderGeometry(0.75, 0.9, 4.6, 6), M(0xffffff, { roughness: 0.9 }), S.people, (p, d, k) => { d.position.set(p[0], 2.3, p[1]); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); k.set(shirts[(p[2] * 3 + Math.round(p[0])) & 7]); });
+inst(new THREE.OctahedronGeometry(0.55, 1), M(0xffffff), S.people, (p, d, k) => { d.position.set(p[0], 5.2, p[1]); d.scale.set(1, 1.15, 1); k.set(skin[Math.abs(Math.round(p[1])) & 3]); }, false);
+const bulbs = [];
+for (const [a, b] of S.lights) {
+  const pts = []; for (let i = 0; i <= 24; i++) { const f = i / 24; pts.push(new THREE.Vector3(a[0] + (b[0] - a[0]) * f, 15 - 4 * Math.sin(Math.PI * f), a[1] + (b[1] - a[1]) * f)); if (i % 2 === 0) bulbs.push(pts[pts.length - 1]); }
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x333333 })));
+  for (const s of [a, b]) box(0.6, 16, 0.6, dark, s[0], 8, s[1]);
+}
+inst(new THREE.SphereGeometry(0.45, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffd98a }), bulbs, (p, d) => { d.position.copy(p); d.scale.setScalar(1); }, false);
+const playCol = { tower: 0xf2c230, swing: 0x3f6fc0, dome: 0x4ea56f, slide: 0xf08a2a, cornhole: 0xd6a35a };
+for (const p of S.play) { const k = p[2];
+  if (k === 'bocce') { const c = M(0xd9c79c); box(78, 0.8, 14, M(0x7a5a3a), p[0], 0.4, p[1]); box(76, 0.9, 12, c, p[0], 0.45, p[1]); continue; }
+  if (k === 'horseshoe') { for (const o of [-20, 20]) { const q = off([p[0], p[1]], o, 0); box(6, 0.8, 4, M(0xdacb9e), q[0], 0.4, q[1]); box(0.3, 1.6, 0.3, dark, q[0], 0.8, q[1]); } continue; }
+  if (k === 'chess') { box(16, 0.3, 16, M(0xe9e6dd), p[0], 0.15, p[1]); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2 === 0) { const q = off([p[0], p[1]], -7 + i * 2, -7 + j * 2); box(2, 0.35, 2, M(0x333438), q[0], 0.18, q[1]); } continue; }
+  if (k === 'pingpong') { box(9, 0.3, 5, M(0x23599a), p[0], 2.6, p[1]); box(0.6, 2.4, 3.6, dark, p[0], 1.2, p[1]); continue; }
+  if (k === 'cornhole') { for (const o of [-13.5, 13.5]) { const q = off([p[0], p[1]], o, 0); const b2 = box(4, 0.4, 2, M(0xdba65e), q[0], 0.6, q[1]); b2.rotateZ(o > 0 ? 0.25 : -0.25); } continue; }
+  if (k === 'bikerack') { box(1, 3, 7, M(0x50565c), p[0], 1.5, p[1]); for (const o of [-2.5, 2.5]) { const q = off([p[0], p[1]], o, 0); box(1.4, 3.2, 6, M(0x2f6fb0), q[0], 1.8, q[1]); } continue; } const h = k === 'tower' ? 12 : 6; box(k === 'swing' ? 30 : (k === 'slide' ? 22 : 18), h, k === 'swing' ? 3 : (k === 'slide' ? 6 : 18), M(playCol[k]), p[0], h / 2, p[1]); }
+// ---------------------------------------------------------------- labels
+const labWrap = document.getElementById('labels'), labs = S.labels.map(l => {
+  const el = document.createElement('div'); el.className = 'lab';
+  const i = document.createElement('i'); i.textContent = l.n; const s = document.createElement('span'); s.textContent = l.name;
+  el.append(i, s); labWrap.append(el); return { el, v: new THREE.Vector3(l.p[0], 40, l.p[1]) };
+});
+let showLabels = !SHOT;
+const keyEl = document.getElementById('key'); S.labels.forEach(l => { const li = document.createElement('li'); li.textContent = l.name; keyEl.append(li); });
+const tk = document.getElementById('tk'); tk.addEventListener('click', () => { keyEl.hidden = !keyEl.hidden; tk.setAttribute('aria-pressed', !keyEl.hidden); });
+function placeLabels() {
+  labWrap.style.display = showLabels ? '' : 'none'; if (!showLabels) return;
+  const w = innerWidth, h = innerHeight, v = new THREE.Vector3();
+  const placed = [];
+  const items = labs.map(L => { v.copy(L.v).project(camera); return { L, x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, vis: v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 }; });
+  items.sort((p, q) => q.y - p.y);                     // nearer (lower on screen) labels keep their spot
+  for (const it of items) {
+    const el = it.L.el; el.style.display = it.vis ? '' : 'none'; if (!it.vis) continue;
+    if (!it.L.w) { it.L.w = el.offsetWidth || 120; it.L.h = el.offsetHeight || 26; }
+    let y = it.y; const hw = it.L.w / 2 + 3, hh = it.L.h + 3;
+    for (let guard = 0; guard < 12; guard++) {
+      const hit = placed.find(r => Math.abs(r.x - it.x) < r.hw + hw && Math.abs(r.y - y) < Math.max(r.hh, hh));
+      if (!hit) break; y = hit.y - Math.max(hit.hh, hh);
+    }
+    placed.push({ x: it.x, y, hw, hh });
+    el.style.left = '0'; el.style.top = '0';
+    el.style.transform = `translate(${it.x}px,${y}px) translate(-50%,-100%)`;
+  }
+}
+// ---------------------------------------------------------------- views + UI
+const V = S.views; let anim = null;
+function go(name, instant) {
+  const v = V[name]; const t0 = controls.target.clone(), c0 = camera.position.clone();
+  const t1 = new THREE.Vector3(...v.t), c1 = new THREE.Vector3(...v.c);
+  if (!SHOT && camera.aspect < 1) c1.sub(t1).multiplyScalar(Math.min(2.1, Math.pow(1 / camera.aspect, 0.75))).add(t1);
+  if (instant) { controls.target.copy(t1); camera.position.copy(c1); controls.update(); return; }
+  const st = performance.now(); anim = (now) => { const f = Math.min(1, (now - st) / 1400), e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2; controls.target.lerpVectors(t0, t1, e); camera.position.lerpVectors(c0, c1, e); if (f >= 1) anim = null; };
+  document.querySelectorAll('.views .btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === name));
+}
+document.querySelectorAll('.views .btn').forEach(b => b.addEventListener('click', () => go(b.dataset.v)));
+const spinBtn = document.getElementById('spin'), tl = document.getElementById('tl');
+spinBtn.addEventListener('click', () => { controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = 0.6; spinBtn.setAttribute('aria-pressed', controls.autoRotate); });
+tl.addEventListener('click', () => { showLabels = !showLabels; tl.setAttribute('aria-pressed', showLabels); });
+controls.addEventListener('start', () => { anim = null; document.getElementById('hint').style.opacity = 0; });
+function resize() { const w = SHOT ? +Q.get('w') || 1920 : innerWidth, h = SHOT ? +Q.get('h') || 1080 : innerHeight; renderer.setSize(w, h, !SHOT); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+go(SHOT || 'overview', true);
+sun.target.position.copy(controls.target);
+const load = document.getElementById('load'); load.style.opacity = 0; setTimeout(() => load.remove(), 600);
+if (SHOT) {
+  document.querySelectorAll('.top,.views,.hint,.credit,#labels,#key').forEach(e => e.style.display = 'none');
+  renderer.render(scene, camera); requestAnimationFrame(() => { renderer.render(scene, camera); window.__ready = true; });
+} else {
+  renderer.setAnimationLoop((now) => { if (anim) anim(now); controls.update(); renderer.render(scene, camera); placeLabels(); });
+}
+}
+</script>
+</body>
+</html>

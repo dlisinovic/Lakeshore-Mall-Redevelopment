@@ -99,7 +99,7 @@ const loader = new THREE.TextureLoader();
 const pbar = document.getElementById('pbar'), ptxt = document.getElementById('ptxt');
 let loaded = 0; const total = 11;
 function tick() { loaded++; const p = Math.round(loaded / total * 100); pbar.style.width = p + '%'; ptxt.textContent = p + '%'; }
-const BUILD = '?v=20261209-0340';
+const BUILD = '?v=20261209-0350';
 function tex(url) { return new Promise((res, rej) => loader.load(url + BUILD, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); tick(); res(t); }, undefined, rej)); }
 const [S, gTex, cTex, fTex, hTex, lf0, lf1, lf2, pp0, pp1, pp2] = await Promise.all([fetch('scene3d.json' + BUILD, { cache: 'no-cache' }).then(r => r.json()).then(j => { tick(); return j; }), tex('ground.jpg'), tex('ground_center.jpg'), tex('ground_far.jpg'),
   tex('hedge.jpg'), tex('leaf0.png'), tex('leaf1.png'), tex('leaf2.png'), tex('person0.png'), tex('person1.png'), tex('person2.png')]);
@@ -161,6 +161,11 @@ prism(S.lily, 1.1, new THREE.MeshStandardMaterial({ map: cTex, roughness: 1 }), 
 prism(S.poll, 1.8, new THREE.MeshStandardMaterial({ map: cTex, roughness: 1 }), 0, uvC);
 hTex.wrapS = hTex.wrapT = THREE.RepeatWrapping; hTex.repeat.set(1 / 22, 1 / 22);
 prism(S.hedge, 4.2, new THREE.MeshStandardMaterial({ map: hTex, bumpMap: hTex, bumpScale: 1.5, roughness: 1, color: 0xd8e8d0 }));
+{ const P = [], C = [], Z = []; const col = new THREE.Color();          // shrub gardens: leafy green clumps
+  for (const s of S.shrubs) for (let i = 0; i < 5; i++) { const a = Math.random() * 6.28, r = s[2] * 0.22 * Math.random();
+    P.push(s[0] + Math.cos(a) * r, s[2] * (0.28 + 0.12 * Math.random()), s[1] + Math.sin(a) * r);
+    col.set(i % 2 ? 0x5f8f44 : 0x7da656).multiplyScalar(0.8 + Math.random() * 0.3); C.push(col.r, col.g, col.b); Z.push(s[2] * 0.75); }
+  if (P.length) sizedPoints(P, C, Z, lf0); }
 { const P = [], C = [], Z = []; const col = new THREE.Color();
   for (const s of S.pink) for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28, r = s[2] * 0.25 * Math.random();
     const top = i > 2; P.push(s[0] + Math.cos(a) * r, top ? s[2] * 0.55 : s[2] * 0.3, s[1] + Math.sin(a) * r);
